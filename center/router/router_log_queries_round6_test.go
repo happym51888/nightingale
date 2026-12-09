@@ -53,7 +53,7 @@ func logRound6Router(t *testing.T, cate, response string) (*Router, <-chan logRo
 
 func TestQueryVictoriaLogsFieldNames_SortsAndExcludesReservedSuggestions(t *testing.T) {
 	rt, requests := logRound6Router(t, "victorialogs", `{"values":[
-  {"value":"zebra"},{"value":"_time"},{"value":"_stream.app"},{"value":"app"}
+  {"value":"zebra"},{"value":"_time"},{"value":"_stream"},{"value":"_stream_id"},{"value":"_stream.app"},{"value":"_msg"},{"value":"app"}
  ]}`)
 
 	w := identityRequest(t, rt, rt.QueryVictoriaLogsFieldNames, VictoriaLogsFieldNamesReq{
@@ -62,7 +62,7 @@ func TestQueryVictoriaLogsFieldNames_SortsAndExcludesReservedSuggestions(t *test
 
 	var got []victorialogs.FieldName
 	require.Empty(t, identityReply(t, w, &got))
-	require.Equal(t, []victorialogs.FieldName{{Field: "app"}, {Field: "zebra"}}, got)
+	require.Equal(t, []victorialogs.FieldName{{Field: "_msg"}, {Field: "app"}, {Field: "zebra"}}, got)
 	request := <-requests
 	require.Equal(t, "POST", request.method)
 	require.Equal(t, "/select/logsql/field_names", request.path)
@@ -72,6 +72,21 @@ func TestQueryVictoriaLogsFieldNames_SortsAndExcludesReservedSuggestions(t *test
 	// VictoriaLogs receives normalized millisecond timestamps.
 	require.Equal(t, "1700000000000", request.params.Get("start"))
 	require.Equal(t, "1700000060000", request.params.Get("end"))
+}
+
+func TestQueryVictoriaLogsFieldNames_TruncatesToLimitAfterFilteringAndSorting(t *testing.T) {
+	rt, requests := logRound6Router(t, "victorialogs", `{"values":[
+  {"value":"zebra"},{"value":"_time"},{"value":"delta"},{"value":"_stream"},{"value":"beta"},{"value":"_msg"},{"value":"app"}
+ ]}`)
+
+	w := identityRequest(t, rt, rt.QueryVictoriaLogsFieldNames, VictoriaLogsFieldNamesReq{
+		Cate: "victorialogs", DatasourceId: 660003, Query: "*", Start: 100, End: 200, Limit: 3,
+	}, "0", nil)
+
+	var got []victorialogs.FieldName
+	require.Empty(t, identityReply(t, w, &got))
+	require.Equal(t, []victorialogs.FieldName{{Field: "_msg"}, {Field: "app"}, {Field: "beta"}}, got)
+	require.Equal(t, "3", (<-requests).params.Get("limit"))
 }
 
 func TestQueryVictoriaLogsFieldNames_ReturnsSortedStreamFields(t *testing.T) {

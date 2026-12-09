@@ -239,22 +239,22 @@ func TestNormalizeVictoriaLogsFieldScope_RestrictsSupportedScopes(t *testing.T) 
 
 func TestVictoriaLogsBuilderSuggestions_ExcludeReservedStreamFields(t *testing.T) {
 	cases := []struct {
-		field   string
-		blocked bool
+		field         string
+		nameBlocked   bool
+		valuesBlocked bool
 	}{
-		{field: "_time", blocked: true},
-		{field: "_msg", blocked: true},
-		{field: "_stream", blocked: true},
-		{field: "_stream_id", blocked: true},
-		{field: "_stream.namespace", blocked: true},
+		{field: "_time", nameBlocked: true, valuesBlocked: true},
+		{field: "_msg", nameBlocked: false, valuesBlocked: true},
+		{field: "_stream", nameBlocked: true, valuesBlocked: true},
+		{field: "_stream_id", nameBlocked: true, valuesBlocked: true},
+		{field: "_stream.namespace", nameBlocked: true, valuesBlocked: true},
 		{field: "namespace"},
 		{field: "_streaming"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.field, func(t *testing.T) {
-			got := isVictoriaLogsBuilderSuggestionBlockedField(tc.field)
-
-			require.Equal(t, tc.blocked, got)
+			require.Equal(t, tc.nameBlocked, isVictoriaLogsBuilderSuggestionBlockedField(tc.field))
+			require.Equal(t, tc.valuesBlocked, isVictoriaLogsFieldValueSuggestionBlockedField(tc.field))
 		})
 	}
 }

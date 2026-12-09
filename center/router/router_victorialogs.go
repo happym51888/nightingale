@@ -90,6 +90,9 @@ func (rt *Router) QueryVictoriaLogsFieldNames(c *gin.Context) {
 	sort.Slice(ret, func(i, j int) bool {
 		return ret[i].Field < ret[j].Field
 	})
+	if len(ret) > f.Limit {
+		ret = ret[:f.Limit]
+	}
 
 	ginx.NewRender(c).Data(ret, nil)
 }
@@ -124,7 +127,7 @@ func (rt *Router) QueryVictoriaLogsFieldValues(c *gin.Context) {
 		return
 	}
 
-	if isVictoriaLogsBuilderSuggestionBlockedField(f.Field) {
+	if isVictoriaLogsFieldValueSuggestionBlockedField(f.Field) {
 		ginx.NewRender(c).Data([]victorialogs.FieldValue{}, nil)
 		return
 	}
@@ -210,13 +213,17 @@ func validateVictoriaLogsField(field string) {
 
 func isVictoriaLogsBuilderSuggestionBlockedField(field string) bool {
 	switch field {
-	case "_time", "_msg", "_stream", "_stream_id":
+	case "_time", "_stream", "_stream_id":
 		return true
 	}
 	if strings.HasPrefix(field, "_stream.") {
 		return true
 	}
 	return false
+}
+
+func isVictoriaLogsFieldValueSuggestionBlockedField(field string) bool {
+	return field == "_msg" || isVictoriaLogsBuilderSuggestionBlockedField(field)
 }
 
 func getVictoriaLogs(c *gin.Context, cate string, datasourceId int64) *victorialogs.VictoriaLogs {
